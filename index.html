@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1A237E">
+<title>GerPeças</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #1A237E;
+    --primary-light: #3949AB;
+    --accent: #FF6F00;
+    --accent-light: #FFA000;
+    --bg: #F0F2F8;
+    --card: #FFFFFF;
+    --text: #1A1A2E;
+    --text-muted: #6B7280;
+    --border: #E0E4F0;
+    --success: #2E7D32;
+    --danger: #C62828;
+    --shadow: 0 2px 12px rgba(26,35,126,0.10);
+    --radius: 14px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* STATUS COLORS */
+  .status-carro    { --sc: #1565C0; --sc-bg: #E3F2FD; }
+  .status-agencia  { --sc: #6A1B9A; --sc-bg: #F3E5F5; }
+  .status-deposito { --sc: #2E7D32; --sc-bg: #E8F5E9; }
+  .status-usada    { --sc: #E65100; --sc-bg: #FFF3E0; }
+  .status-enviada  { --sc: #4E342E; --sc-bg: #EFEBE9; }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; letter-spacing: .3px;
+    background: var(--sc-bg); color: var(--sc);
+    text-transform: uppercase;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    background: var(--primary);
+    color: #fff;
+    padding: 16px 18px 14px;
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+  .topbar-logo { font-size: 22px; font-weight: 900; letter-spacing: -1px; }
+  .topbar-logo span { color: var(--accent-light); }
+  .topbar-sub { font-size: 11px; opacity: .7; margin-top: 1px; }
+  .topbar-right { margin-left: auto; display: flex; gap: 8px; }
+  .icon-btn {
+    background: rgba(255,255,255,.15); border: none; color: #fff;
+    width: 38px; height: 38px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 18px; transition: background .2s;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.28); }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    display: flex;
+    box-shadow: 0 -2px 12px rgba(26,35,126,.08);
+    z-index: 100;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    padding: 10px 6px 12px; gap: 3px;
+    border: none; background: none; cursor: pointer;
+    color: var(--text-muted); font-size: 10px; font-weight: 600;
+    transition: color .2s; letter-spacing: .3px;
+  }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-item.active { color: var(--primary); }
+  .nav-item.active svg path, .nav-item.active svg rect, .nav-item.active svg circle { fill: var(--primary); }
+
+  /* PAGES */
+  .page { display: none; padding: 16px 14px 90px; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 16px; box-shadow: var(--shadow); margin-bottom: 12px;
+  }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-size: 12px; font-weight: 700; color: var(--text-muted);
+    letter-spacing: .8px; text-transform: uppercase; margin: 18px 0 10px 2px;
+  }
+
+  /* SEARCH BAR */
+  .search-wrap { position: relative; margin-bottom: 14px; }
+  .search-wrap input {
+    width: 100%; padding: 11px 16px 11px 42px;
+    border: 1.5px solid var(--border); border-radius: 12px;
+    font-size: 14px; background: var(--card); color: var(--text);
+    outline: none; transition: border .2s;
+  }
+  .search-wrap input:focus { border-color: var(--primary-light); }
+  .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 16px; }
+
+  /* FILTER CHIPS */
+  .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0; padding: 6px 14px; border-radius: 20px;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    color: var(--text-muted); transition: all .2s;
+    white-space: nowrap;
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* PEÇA CARD */
+  .peca-card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 14px 16px; box-shadow: var(--shadow); margin-bottom: 10px;
+    display: flex; flex-direction: column; gap: 8px;
+    border-left: 4px solid var(--sc, #ccc);
+  }
+  .peca-card.status-carro    { border-left-color: #1565C0; }
+  .peca-card.status-agencia  { border-left-color: #6A1B9A; }
+  .peca-card.status-deposito { border-left-color: #2E7D32; }
+  .peca-card.status-usada    { border-left-color: #E65100; }
+  .peca-card.status-enviada  { border-left-color: #4E342E; }
+
+  .peca-header { display: flex; align-items: center; gap: 10px; }
+  .peca-codigo { font-size: 11px; color: var(--text-muted); font-weight: 700; letter-spacing: .5px; }
+  .peca-nome { font-size: 15px; font-weight: 700; color: var(--text); flex: 1; }
+  .peca-qty {
+    background: var(--primary); color: #fff;
+    border-radius: 8px; padding: 2px 9px; font-size: 13px; font-weight: 800;
+    min-width: 30px; text-align: center;
+  }
+  .peca-footer { display: flex; align-items: center; justify-content: space-between; }
+  .peca-obs { font-size: 12px; color: var(--text-muted); font-style: italic; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peca-actions { display: flex; gap: 6px; }
+  .btn-sm {
+    padding: 5px 12px; border-radius: 8px; border: none;
+    font-size: 12px; font-weight: 700; cursor: pointer; transition: opacity .2s;
+  }
+  .btn-sm:active { opacity: .7; }
+  .btn-edit { background: var(--primary); color: #fff; }
+  .btn-del { background: #FFEBEE; color: var(--danger); }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 14px; box-shadow: var(--shadow); text-align: center;
+  }
+  .stat-num { font-size: 28px; font-weight: 900; color: var(--primary); line-height: 1; }
+  .stat-label { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-top: 4px; text-transform: uppercase; letter-spacing: .4px; }
+  .stat-bar { height: 4px; border-radius: 4px; background: var(--border); margin-top: 8px; overflow: hidden; }
+  .stat-bar-fill { height: 100%; border-radius: 4px; background: var(--primary-light); transition: width .6s; }
+
+  /* BUTTON */
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px 20px; border-radius: 12px; border: none;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    width: 100%; transition: opacity .2s, transform .1s;
+  }
+  .btn:active { transform: scale(.98); opacity: .9; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-accent  { background: var(--accent); color: #fff; }
+  .btn-outline { background: transparent; color: var(--primary); border: 2px solid var(--primary); }
+  .btn-danger  { background: var(--danger); color: #fff; }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.5); z-index: 200;
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; animation: fadeIn .2s; }
+  .modal {
+    background: var(--card); border-radius: 20px 20px 0 0;
+    width: 100%; max-width: 480px; padding: 20px 18px 32px;
+    max-height: 92vh; overflow-y: auto;
+    animation: slideUp .25s ease-out;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 4px; margin: 0 auto 18px; }
+  .modal-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 18px; }
+
+  /* FORM */
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; display: block; text-transform: uppercase; letter-spacing: .4px; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%; padding: 12px 14px;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: 15px; font-family: var(--font); color: var(--text);
+    background: var(--bg); outline: none; transition: border .2s;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--primary-light); background: #fff; }
+  .form-textarea { resize: none; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* STATUS SELECT VISUAL */
+  .status-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .status-opt {
+    border: 2px solid var(--border); border-radius: 10px;
+    padding: 10px 8px; text-align: center; cursor: pointer;
+    font-size: 13px; font-weight: 700; color: var(--text-muted);
+    transition: all .2s; background: var(--bg);
+  }
+  .status-opt.selected { border-color: var(--sc); background: var(--sc-bg); color: var(--sc); }
+  .status-opt.opt-carro    { --sc: #1565C0; --sc-bg: #E3F2FD; }
+  .status-opt.opt-agencia  { --sc: #6A1B9A; --sc-bg: #F3E5F5; }
+  .status-opt.opt-deposito { --sc: #2E7D32; --sc-bg: #E8F5E9; }
+  .status-opt.opt-usada    { --sc: #E65100; --sc-bg: #FFF3E0; }
+  .status-opt.opt-enviada  { --sc: #4E342E; --sc-bg: #EFEBE9; }
+
+  /* ONBOARDING */
+  #page-onboard { display: block; padding: 0; min-height: 100vh; }
+  .onboard-hero {
+    background: linear-gradient(160deg, var(--primary) 60%, var(--primary-light) 100%);
+    color: #fff; padding: 56px 28px 40px; text-align: center;
+  }
+  .onboard-icon { font-size: 64px; margin-bottom: 16px; }
+  .onboard-title { font-size: 28px; font-weight: 900; letter-spacing: -1px; }
+  .onboard-title span { color: var(--accent-light); }
+  .onboard-sub { font-size: 14px; opacity: .8; margin-top: 8px; line-height: 1.5; }
+  .onboard-body { padding: 28px 20px 40px; }
+  .onboard-step {
+    display: flex; gap: 14px; align-items: flex-start; margin-bottom: 20px;
+  }
+  .step-num {
+    background: var(--primary); color: #fff;
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; flex-shrink: 0;
+  }
+  .step-text h4 { font-size: 14px; font-weight: 700; }
+  .step-text p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  /* UPLOAD AREA */
+  .upload-zone {
+    border: 2px dashed var(--primary-light); border-radius: var(--radius);
+    padding: 32px 20px; text-align: center; cursor: pointer;
+    transition: background .2s; margin: 18px 0;
+    position: relative;
+  }
+  .upload-zone:hover { background: #E8EAF6; }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-zone-icon { font-size: 38px; margin-bottom: 10px; }
+  .upload-zone-text { font-size: 14px; font-weight: 600; color: var(--primary); }
+  .upload-zone-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+  .empty-icon { font-size: 52px; margin-bottom: 12px; }
+  .empty-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .empty-sub { font-size: 13px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1A1A2E; color: #fff;
+    padding: 12px 22px; border-radius: 30px;
+    font-size: 13px; font-weight: 600; z-index: 300;
+    opacity: 0; transition: all .3s; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* DIVIDER */
+  .divider { text-align: center; margin: 14px 0; color: var(--text-muted); font-size: 12px; font-weight: 700; }
+  .divider::before, .divider::after { content: ''; display: inline-block; width: 30%; height: 1px; background: var(--border); vertical-align: middle; margin: 0 8px; }
+
+  /* HISTORY / CHART BARS */
+  .donut-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .donut-item { flex: 1; min-width: 80px; }
+  .bar-label { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .bar-track { height: 8px; background: var(--border); border-radius: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 8px; transition: width .6s ease; }
+
+  .badge-count {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--accent); color: #fff;
+    font-size: 10px; font-weight: 800; border-radius: 10px;
+    padding: 1px 6px; min-width: 18px; margin-left: 4px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ONBOARD -->
+<div id="page-onboard" class="page active">
+  <div class="onboard-hero">
+    <div class="onboard-icon">🔧</div>
+    <div class="onboard-title">Ger<span>Peças</span></div>
+    <div class="onboard-sub">Gerencie o status e localização das suas peças com facilidade</div>
+  </div>
+  <div class="onboard-body">
+    <div class="onboard-step">
+      <div class="step-num">1</div>
+      <div class="step-text">
+        <h4>Importe via Excel</h4>
+        <p>Suba uma planilha com código, nome e quantidade das peças</p>
+      </div>
+    </div>
+    <div class="onboard-step">
+      <div class="step-num">2</div>
+      <div class="step-text">
+        <h4>Defina o status</h4>
+        <p>Carro, Agência, Depósito, Usada ou Enviada</p>
+      </div>
+    </div>
+    <div class="onboard-step">
+      <div class="step-num">3</div>
+      <div class="step-text">
+        <h4>Acompanhe tudo</h4>
+        <p>Filtre, busque e visualize o relatório de onde cada peça está</p>
+      </div>
+    </div>
+
+    <div class="upload-zone" id="onboard-upload-zone">
+      <input type="file" id="onboard-file-input" accept=".xlsx,.xls,.csv">
+      <div class="upload-zone-icon">📊</div>
+      <div class="upload-zone-text">Toque para importar planilha Excel</div>
+      <div class="upload-zone-sub">Formatos: .xlsx · .xls · .csv<br>Colunas esperadas: código, nome, quantidade</div>
+    </div>
+
+    <div class="divider">ou</div>
+    <button class="btn btn-outline" onclick="openAddModal()">
+      ➕ Cadastrar peças manualmente
+    </button>
+    <div style="height:12px"></div>
+    <button class="btn btn-primary" onclick="goToMain()">
+      Começar sem importar →
+    </button>
+  </div>
+</div>
+
+<!-- MAIN APP WRAPPER (hidden until onboard done) -->
+<div id="app-shell" style="display:none">
+  <div class="topbar">
+    <div>
+      <div class="topbar-logo">Ger<span>Peças</span></div>
+      <div class="topbar-sub" id="topbar-count">0 peças cadastradas</div>
+    </div>
+    <div class="topbar-right">
+      <button class="icon-btn" onclick="openAddModal()" title="Nova peça">➕</button>
+      <button class="icon-btn" onclick="showImportModal()" title="Importar Excel">📥</button>
+      <button class="icon-btn" onclick="openModal('modal-reset')" title="Limpar dados">🗑️</button>
+    </div>
+  </div>
+
+  <!-- PAGE: PEÇAS -->
+  <div id="page-pecas" class="page active">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="search-input" placeholder="Buscar por código ou nome..." oninput="renderPecas()">
+    </div>
+    <div class="filter-row" id="filter-chips">
+      <div class="chip active" data-status="all" onclick="setFilter(this)">Todas</div>
+      <div class="chip" data-status="carro"    onclick="setFilter(this)">🚗 Carro</div>
+      <div class="chip" data-status="agencia"  onclick="setFilter(this)">🏢 Agência</div>
+      <div class="chip" data-status="deposito" onclick="setFilter(this)">📦 Depósito</div>
+      <div class="chip" data-status="usada"    onclick="setFilter(this)">🔩 Usada</div>
+      <div class="chip" data-status="enviada"  onclick="setFilter(this)">📤 Enviada</div>
+    </div>
+    <div id="pecas-list"></div>
+  </div>
+
+  <!-- PAGE: RELATÓRIO -->
+  <div id="page-relatorio" class="page">
+    <div class="section-title">Resumo Geral</div>
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="section-title">Distribuição por Status</div>
+    <div id="status-bars"></div>
+    <div class="section-title">Peças por Status</div>
+    <div id="relatorio-groups"></div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="showPage('pecas', this)">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8" height="8" rx="2" fill="#1A237E"/><rect x="13" y="3" width="8" height="8" rx="2" fill="#1A237E"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#1A237E"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#1A237E"/></svg>
+      Peças
+    </button>
+    <button class="nav-item" onclick="showPage('relatorio', this)">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="14" width="4" height="6" rx="1" fill="#6B7280"/><rect x="10" y="9" width="4" height="11" rx="1" fill="#6B7280"/><rect x="16" y="4" width="4" height="16" rx="1" fill="#6B7280"/></svg>
+      Relatório
+    </button>
+  </nav>
+</div>
+
+<!-- MODAL: EDIT/ADD PEÇA -->
+<div class="modal-overlay" id="modal-peca">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-peca-title">Nova Peça</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Código</label>
+        <input class="form-input" id="f-codigo" placeholder="Ex: PCA-001">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Quantidade</label>
+        <input class="form-input" id="f-qtd" type="number" min="0" placeholder="0">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nome da Peça</label>
+      <input class="form-input" id="f-nome" placeholder="Ex: Filtro de óleo">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Status / Localização</label>
+      <div class="status-options">
+        <div class="status-opt opt-carro"    data-val="carro"    onclick="selectStatus(this)">🚗 Carro</div>
+        <div class="status-opt opt-agencia"  data-val="agencia"  onclick="selectStatus(this)">🏢 Agência</div>
+        <div class="status-opt opt-deposito" data-val="deposito" onclick="selectStatus(this)">📦 Depósito</div>
+        <div class="status-opt opt-usada"    data-val="usada"    onclick="selectStatus(this)">🔩 Usada</div>
+        <div class="status-opt opt-enviada"  data-val="enviada"  onclick="selectStatus(this)">📤 Enviada</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Observações</label>
+      <textarea class="form-textarea" id="f-obs" placeholder="Notas, destino, cliente..."></textarea>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-outline" style="flex:0 0 100px" onclick="closeModal('modal-peca')">Cancelar</button>
+      <button class="btn btn-primary" onclick="savePeca()">Salvar Peça</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPORT -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Importar Planilha</div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;line-height:1.6">
+      A planilha deve ter colunas com os nomes: <strong>codigo</strong>, <strong>nome</strong>, <strong>quantidade</strong>.<br>
+      Peças importadas serão adicionadas ao estoque com status <em>Depósito</em> como padrão.
+    </p>
+    <div class="upload-zone">
+      <input type="file" id="import-file-input" accept=".xlsx,.xls,.csv" onchange="handleImport(this)">
+      <div class="upload-zone-icon">📊</div>
+      <div class="upload-zone-text">Toque para selecionar arquivo</div>
+      <div class="upload-zone-sub">.xlsx · .xls · .csv</div>
+    </div>
+    <button class="btn btn-outline" style="margin-top:10px" onclick="closeModal('modal-import')">Fechar</button>
+  </div>
+</div>
+
+<!-- MODAL: CONFIRM DELETE -->
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Remover Peça?</div>
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:20px">Essa ação não pode ser desfeita.</p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-outline" style="flex:0 0 100px" onclick="closeModal('modal-confirm')">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmDelete()">Remover</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: RESET DB -->
+<div class="modal-overlay" id="modal-reset">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="text-align:center;padding:10px 0 6px">
+      <div style="font-size:48px;margin-bottom:12px">⚠️</div>
+      <div class="modal-title" style="margin-bottom:8px">Limpar todos os dados?</div>
+      <p style="font-size:14px;color:var(--text-muted);margin-bottom:24px;line-height:1.6">
+        Todas as <strong id="reset-count">0</strong> peças cadastradas serão apagadas permanentemente.<br>Essa ação <strong>não pode ser desfeita</strong>.
+      </p>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-outline" style="flex:0 0 110px" onclick="closeModal('modal-reset')">Cancelar</button>
+      <button class="btn btn-danger" onclick="resetData()">🗑️ Limpar tudo</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ DATA ============ */
+let pecas = JSON.parse(localStorage.getItem('gerp_pecas') || '[]');
+let editId = null;
+let deleteId = null;
+let currentFilter = 'all';
+let selectedStatus = 'deposito';
+
+function save() {
+  localStorage.setItem('gerp_pecas', JSON.stringify(pecas));
+  updateTopbar();
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+/* ============ INIT ============ */
+window.onload = () => {
+  if (pecas.length > 0) goToMain();
+
+  document.getElementById('onboard-file-input').addEventListener('change', function() {
+    handleFileImport(this.files[0], () => goToMain());
+  });
+};
+
+function goToMain() {
+  document.getElementById('page-onboard').style.display = 'none';
+  document.getElementById('app-shell').style.display = 'block';
+  document.getElementById('page-onboard').classList.remove('active');
+  renderPecas();
+  renderRelatorio();
+  updateTopbar();
+}
+
+function updateTopbar() {
+  document.getElementById('topbar-count').textContent = pecas.length + ' peça' + (pecas.length !== 1 ? 's' : '') + ' cadastrada' + (pecas.length !== 1 ? 's' : '');
+}
+
+/* ============ NAVIGATION ============ */
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'relatorio') renderRelatorio();
+}
+
+/* ============ FILTER ============ */
+function setFilter(chip) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  currentFilter = chip.dataset.status;
+  renderPecas();
+}
+
+/* ============ RENDER PECAS ============ */
+const STATUS_LABELS = {
+  carro: '🚗 Carro', agencia: '🏢 Agência', deposito: '📦 Depósito',
+  usada: '🔩 Usada', enviada: '📤 Enviada'
+};
+
+function renderPecas() {
+  const q = (document.getElementById('search-input')?.value || '').toLowerCase();
+  const list = document.getElementById('pecas-list');
+
+  let filtered = pecas.filter(p => {
+    const matchFilter = currentFilter === 'all' || p.status === currentFilter;
+    const matchSearch = !q || p.nome.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q);
+    return matchFilter && matchSearch;
+  });
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">Nenhuma peça encontrada</div><div class="empty-sub">Tente outro filtro ou cadastre uma nova peça</div></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(p => `
+    <div class="peca-card status-${p.status}">
+      <div class="peca-header">
+        <div style="flex:1">
+          <div class="peca-codigo">${p.codigo}</div>
+          <div class="peca-nome">${p.nome}</div>
+        </div>
+        <div class="peca-qty">${p.quantidade}</div>
+      </div>
+      <div class="peca-footer">
+        <span class="status-badge status-${p.status}">${STATUS_LABELS[p.status] || p.status}</span>
+        <div class="peca-actions">
+          <button class="btn-sm btn-edit" onclick="openEditModal('${p.id}')">Editar</button>
+          <button class="btn-sm btn-del" onclick="askDelete('${p.id}')">✕</button>
+        </div>
+      </div>
+      ${p.obs ? `<div class="peca-obs" style="margin-top:-2px">📝 ${p.obs}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+/* ============ MODAL PECA ============ */
+function openAddModal() {
+  editId = null;
+  selectedStatus = 'deposito';
+  document.getElementById('modal-peca-title').textContent = 'Nova Peça';
+  document.getElementById('f-codigo').value = '';
+  document.getElementById('f-nome').value = '';
+  document.getElementById('f-qtd').value = '';
+  document.getElementById('f-obs').value = '';
+  document.querySelectorAll('.status-opt').forEach(o => {
+    o.classList.toggle('selected', o.dataset.val === 'deposito');
+  });
+  openModal('modal-peca');
+}
+
+function openEditModal(id) {
+  const p = pecas.find(x => x.id === id);
+  if (!p) return;
+  editId = id;
+  selectedStatus = p.status;
+  document.getElementById('modal-peca-title').textContent = 'Editar Peça';
+  document.getElementById('f-codigo').value = p.codigo;
+  document.getElementById('f-nome').value = p.nome;
+  document.getElementById('f-qtd').value = p.quantidade;
+  document.getElementById('f-obs').value = p.obs || '';
+  document.querySelectorAll('.status-opt').forEach(o => {
+    o.classList.toggle('selected', o.dataset.val === p.status);
+  });
+  openModal('modal-peca');
+}
+
+function selectStatus(el) {
+  document.querySelectorAll('.status-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedStatus = el.dataset.val;
+}
+
+function savePeca() {
+  const codigo = document.getElementById('f-codigo').value.trim();
+  const nome = document.getElementById('f-nome').value.trim();
+  const quantidade = parseInt(document.getElementById('f-qtd').value) || 0;
+  const obs = document.getElementById('f-obs').value.trim();
+
+  if (!nome) { showToast('⚠️ Informe o nome da peça'); return; }
+  if (!selectedStatus) { showToast('⚠️ Selecione o status'); return; }
+
+  if (editId) {
+    const idx = pecas.findIndex(x => x.id === editId);
+    if (idx > -1) pecas[idx] = { ...pecas[idx], codigo, nome, quantidade, status: selectedStatus, obs };
+    showToast('✅ Peça atualizada');
+  } else {
+    pecas.push({ id: uid(), codigo: codigo || uid().slice(0,6).toUpperCase(), nome, quantidade, status: selectedStatus, obs });
+    showToast('✅ Peça cadastrada');
+  }
+  save();
+  closeModal('modal-peca');
+  renderPecas();
+}
+
+/* ============ DELETE ============ */
+function askDelete(id) {
+  deleteId = id;
+  openModal('modal-confirm');
+}
+function confirmDelete() {
+  pecas = pecas.filter(p => p.id !== deleteId);
+  save();
+  closeModal('modal-confirm');
+  renderPecas();
+  showToast('🗑️ Peça removida');
+}
+
+/* ============ IMPORT ============ */
+function showImportModal() { openModal('modal-import'); }
+
+function handleImport(input) {
+  if (!input.files[0]) return;
+  handleFileImport(input.files[0], () => {
+    closeModal('modal-import');
+    renderPecas();
+    renderRelatorio();
+  });
+}
+
+function handleFileImport(file, callback) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+      // normalize column names
+      const normalize = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+      let added = 0;
+
+      rows.forEach(row => {
+        const keys = Object.keys(row);
+        const get = (...names) => {
+          for (const n of names) {
+            const k = keys.find(k => normalize(k) === n);
+            if (k !== undefined) return String(row[k]).trim();
+          }
+          return '';
+        };
+        const nome = get('nome', 'descricao', 'description', 'name');
+        if (!nome) return;
+        const codigo = get('codigo', 'code', 'cod', 'id') || uid().slice(0,6).toUpperCase();
+        const qtd = parseInt(get('quantidade', 'qty', 'qtd', 'qtde', 'quant')) || 0;
+        pecas.push({ id: uid(), codigo, nome, quantidade: qtd, status: 'deposito', obs: '' });
+        added++;
+      });
+
+      if (added === 0) { showToast('⚠️ Nenhuma peça encontrada na planilha'); return; }
+      save();
+      showToast(`✅ ${added} peça(s) importada(s)`);
+      if (callback) callback();
+    } catch(err) {
+      showToast('❌ Erro ao ler arquivo: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ============ RELATORIO ============ */
+const STATUS_COLORS = {
+  carro: '#1565C0', agencia: '#6A1B9A', deposito: '#2E7D32',
+  usada: '#E65100', enviada: '#4E342E'
+};
+
+function renderRelatorio() {
+  const total = pecas.length;
+  const totalQtd = pecas.reduce((s, p) => s + (p.quantidade || 0), 0);
+
+  // stats
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-num">${total}</div>
+      <div class="stat-label">Itens Únicos</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">${totalQtd}</div>
+      <div class="stat-label">Qtd Total</div>
+    </div>
+    ${Object.entries(STATUS_LABELS).map(([k,v]) => {
+      const cnt = pecas.filter(p => p.status === k).length;
+      return `<div class="stat-card" style="border-top:3px solid ${STATUS_COLORS[k]}">
+        <div class="stat-num" style="color:${STATUS_COLORS[k]};font-size:22px">${cnt}</div>
+        <div class="stat-label">${v}</div>
+      </div>`;
+    }).join('')}
+  `;
+
+  // bars
+  document.getElementById('status-bars').innerHTML = Object.entries(STATUS_LABELS).map(([k,v]) => {
+    const cnt = pecas.filter(p => p.status === k).length;
+    const pct = total ? Math.round(cnt / total * 100) : 0;
+    return `<div style="margin-bottom:12px">
+      <div class="bar-label"><span>${v}</span><span>${cnt} (${pct}%)</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${STATUS_COLORS[k]}"></div></div>
+    </div>`;
+  }).join('');
+
+  // grouped
+  const grouped = Object.entries(STATUS_LABELS).map(([k, v]) => {
+    const items = pecas.filter(p => p.status === k);
+    if (!items.length) return '';
+    return `<div class="section-title" style="margin-top:8px">${v} <span class="badge-count">${items.length}</span></div>
+    ${items.map(p => `
+      <div class="card" style="border-left:4px solid ${STATUS_COLORS[k]};padding:12px 14px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="flex:1">
+            <div style="font-size:11px;color:var(--text-muted);font-weight:700">${p.codigo}</div>
+            <div style="font-size:14px;font-weight:700">${p.nome}</div>
+            ${p.obs ? `<div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-top:2px">${p.obs}</div>` : ''}
+          </div>
+          <div style="font-size:20px;font-weight:900;color:var(--primary)">${p.quantidade}</div>
+        </div>
+      </div>`).join('')}`;
+  }).join('');
+  document.getElementById('relatorio-groups').innerHTML = grouped || '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">Sem peças para exibir</div></div>';
+}
+
+/* ============ MODAL HELPERS ============ */
+function openModal(id) {
+  if (id === 'modal-reset') {
+    document.getElementById('reset-count').textContent = pecas.length;
+  }
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function resetData() {
+  localStorage.removeItem('gerp_pecas');
+  pecas = [];
+  closeModal('modal-reset');
+  document.getElementById('app-shell').style.display = 'none';
+  document.getElementById('page-onboard').style.display = 'block';
+  document.getElementById('page-onboard').classList.add('active');
+  document.getElementById('search-input').value = '';
+  currentFilter = 'all';
+  document.querySelectorAll('.chip').forEach((c, i) => c.classList.toggle('active', i === 0));
+  showToast('🗑️ Dados apagados com sucesso');
+}
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+});
+
+/* ============ TOAST ============ */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
